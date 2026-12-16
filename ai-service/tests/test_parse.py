@@ -1,0 +1,82 @@
+import datetime as dt
+import json
+
+from pydantic_ai import ModelMessage, ModelResponse, ToolCallPart, capture_run_messages
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.test import TestModel
+
+from app.agent import Deps, parse_agent
+
+# Thursday 26 November 2026
+TODAY = "2026-11-26"
+TODAY_DATE = dt.date(2026, 11, 26)
+
+POWER_TLV_20 = {
+    "sport": "Power Pilates",
+    "city": "Tel Aviv",
+    "weekday": None,
+    "time_from": "19:30:00",
+    "time_to": "20:30:00",
+    "level": None,
+}
+
+
+def scripted_model(outputs: list[dict]) -> FunctionModel:
+    """A fake model that returns each output in turn."""
+    replies = iter(outputs)
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        output_tool = info.output_tools[0].name  # the structured-output "tool"
+        return ModelResponse(
+            parts=[ToolCallPart(output_tool, json.dumps(next(replies)))]
+        )
+
+    return FunctionModel(respond)
+
+
+def test_health(client):
+    assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_parse_happy_path(client):
+    with parse_agent.override(model=TestModel(custom_output_args=POWER_TLV_20)):
+        r = client.post(
+            "/parse",
+            json={"text": "power pilates in tel aviv at 20:00", "today": TODAY},
+        )
+    assert r.status_code == 200
+    assert r.json() == POWER_TLV_20
+
+
+def test_request_validation_is_422(client):
+    bodies = (
+        {"text": "", "today": TODAY},
+        {"text": "   ", "today": TODAY},
+        {"text": "x" * 501, "today": TODAY},
+        {"text": "pilates"},  # today is missing
+        {"text": "pilates", "today": TODAY, "extra": 1},
+    )
+    for body in bodies:
+        assert client.post("/parse", json=body).status_code == 422, body
+
+
+def test_reversed_times_make_the_model_retry(client):
+    backwards = {**POWER_TLV_20, "time_from": "21:00:00", "time_to": "19:00:00"}
+    with parse_agent.override(model=scripted_model([backwards, POWER_TLV_20])):
+        r = client.post("/parse", json={"text": "power pilates", "today": TODAY})
+    assert r.status_code == 200
+    assert r.json()["time_from"] == "19:30:00"
+
+
+def test_the_model_is_told_todays_date():
+    with capture_run_messages() as messages, parse_agent.override(model=TestModel()):
+        parse_agent.run_sync("pilates tomorrow", deps=Deps(today=TODAY_DATE))
+    instructions = messages[0].instructions
+    assert "Thursday 2026-11-26" in instructions
+    assert "tomorrow is weekday 4" in instructions
+
+
+def test_default_testmodel_output_is_schema_valid():
+    with parse_agent.override(model=TestModel()):
+        result = parse_agent.run_sync("anything", deps=Deps(today=TODAY_DATE))
+    assert result.output.weekday is None or 0 <= result.output.weekday <= 6

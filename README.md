@@ -22,6 +22,8 @@ Built with **FastAPI**, **Pydantic** and **SQLModel**. Workouts are stored in a 
 | PUT | `/workouts/{id}` | Update a workout | 200 (404 if not found, 422 if invalid) |
 | DELETE | `/workouts/{id}` | Delete a workout | 204 (404 if not found) |
 | GET | `/health` | Health check | 200 |
+| GET | `/classes/search` | Find demo-catalog classes with free spots (filters: `sport`, `city`, `weekday` 0=Mon, `time_from`, `time_to`, `level`) | 200 (422 if a filter is invalid) |
+| POST | `/classes/{id}/book` | Take a spot in a class and add it to the schedule | 201 (404 if not found, 409 if full) |
 
 ### Example workout
 ```json
@@ -33,6 +35,17 @@ Built with **FastAPI**, **Pydantic** and **SQLModel**. Workouts are stored in a 
   "intensity": "medium",
   "notes": "Reformer class"
 }
+```
+
+## Demo studio catalog (EX3, in progress)
+
+For EX3 the app helps you find a Pilates class and sign up for it. The studios and classes are **invented demo data** (approved by the instructor): 12 studios in Tel Aviv, Jerusalem and Haifa, with 60 weekly classes (Mat Pilates, Reformer Pilates, Power Pilates, Stretch), each with a limited number of spots. They live in `backend/src/workout_scheduler/seed.py` and are loaded into the database automatically the first time the backend starts.
+
+Booking a class takes one spot and adds the class to your workouts. Registration happens inside this app only, not at a real studio.
+
+Example: Power Pilates in Tel Aviv between 19:30 and 20:30:
+```bash
+curl "http://127.0.0.1:8000/classes/search?sport=power%20pilates&city=tel%20aviv&time_from=19:30&time_to=20:30"
 ```
 
 ## Requirements
@@ -160,9 +173,12 @@ backend/
 │   ├── models.py       # SQLModel/Pydantic models and validation
 │   ├── db.py           # Database connection (DATABASE_URL) and table creation
 │   ├── repository.py   # CRUD operations on the database
+│   ├── catalog.py      # Class search and booking
+│   ├── seed.py         # Invented demo studios and classes, loaded once
 │   └── main.py         # FastAPI app and endpoints
 ├── tests/
-│   └── test_workouts.py  # API tests with pytest (including a restart test)
+│   ├── test_workouts.py  # API tests with pytest (including a restart test)
+│   └── test_classes.py   # Catalog loading, search and booking
 ├── Dockerfile          # Container image for the API
 ├── .env.example        # Example configuration
 └── examples.http       # Ready-made requests (REST Client)

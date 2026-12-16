@@ -4,7 +4,6 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
 from workout_scheduler import main
-from workout_scheduler.repository import WorkoutRepository
 
 VALID_WORKOUT = {
     "sport": "Pilates",
@@ -19,11 +18,11 @@ VALID_WORKOUT = {
 def make_client(engine) -> TestClient:
     SQLModel.metadata.create_all(engine)
 
-    def get_test_repo():
+    def get_test_session():
         with Session(engine) as session:
-            yield WorkoutRepository(session)
+            yield session
 
-    main.app.dependency_overrides[main.get_repo] = get_test_repo
+    main.app.dependency_overrides[main.get_session] = get_test_session
     return TestClient(main.app)
 
 

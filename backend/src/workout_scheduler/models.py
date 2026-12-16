@@ -29,3 +29,52 @@ class WorkoutCreate(WorkoutBase):
 
 class WorkoutPublic(WorkoutBase):
     id: int
+
+
+class Level(str, Enum):
+    beginner = "beginner"
+    all_levels = "all levels"
+    advanced = "advanced"
+
+
+class Studio(SQLModel, table=True):
+    """A Pilates studio from the demo catalog."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(min_length=1, max_length=60)
+    city: str = Field(min_length=1, max_length=40)
+    address: str = Field(min_length=1, max_length=100)
+
+
+class StudioClass(SQLModel, table=True):
+    """A weekly class at a studio, with a limited number of spots."""
+
+    __tablename__ = "studio_class"
+
+    id: int | None = Field(default=None, primary_key=True)
+    studio_id: int = Field(foreign_key="studio.id")
+    sport: str = Field(min_length=1, max_length=50)
+    weekday: int = Field(ge=0, le=6)  # 0 = Monday ... 6 = Sunday
+    start_time: dt.time
+    duration_minutes: int = Field(ge=1, le=300)
+    intensity: Intensity
+    level: Level
+    capacity: int = Field(ge=1, le=50)
+    spots_taken: int = Field(default=0, ge=0)
+
+
+class ClassOption(SQLModel):
+    """One bookable class, as the search returns it."""
+
+    class_id: int
+    studio: str
+    city: str
+    address: str
+    sport: str
+    day: str
+    date: dt.date
+    start_time: dt.time
+    duration_minutes: int
+    intensity: Intensity
+    level: Level
+    spots_left: int
