@@ -1,0 +1,14 @@
+[
+  {"name": "Lavender Pilates Loft", "city": "Tel Aviv", "address": "12 Dizengoff St", "lat": 32.0742, "lon": 34.7747},
+  {"name": "Core & Flow Studio", "city": "Tel Aviv", "address": "45 Ibn Gabirol St", "lat": 32.0770, "lon": 34.7816},
+  {"name": "Seaside Reformer", "city": "Tel Aviv", "address": "3 Herbert Samuel Promenade", "lat": 32.0712, "lon": 34.7647},
+  {"name": "Balance Point Pilates", "city": "Tel Aviv", "address": "88 Rothschild Blvd", "lat": 32.0659, "lon": 34.7756},
+  {"name": "Jerusalem Stone Pilates", "city": "Jerusalem", "address": "20 Emek Refaim St", "lat": 31.7637, "lon": 35.2183},
+  {"name": "Golden Light Studio", "city": "Jerusalem", "address": "7 Ben Yehuda St", "lat": 31.7817, "lon": 35.2167},
+  {"name": "Old City Core", "city": "Jerusalem", "address": "15 King David St", "lat": 31.7748, "lon": 35.2229},
+  {"name": "Mount Scopus Movement", "city": "Jerusalem", "address": "2 Churchill Blvd", "lat": 31.7935, "lon": 35.2437},
+  {"name": "Carmel Core Studio", "city": "Haifa", "address": "40 Moriah Blvd", "lat": 32.7910, "lon": 34.9895},
+  {"name": "Bay View Pilates", "city": "Haifa", "address": "9 Ben Gurion Blvd", "lat": 32.8197, "lon": 34.9895},
+  {"name": "Hadar Movement Lab", "city": "Haifa", "address": "31 Herzl St", "lat": 32.8122, "lon": 34.9985},
+  {"name": "Technion Flow", "city": "Haifa", "address": "5 Einstein St", "lat": 32.7860, "lon": 35.0130}
+]

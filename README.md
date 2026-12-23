@@ -43,12 +43,12 @@ Built with **FastAPI**, **Pydantic** and **SQLModel**. Workouts are stored in a 
 Three application services work together:
 
 ```
-Browser -> Streamlit frontend (8501) -> FastAPI backend (8000) -> AI service (8001)
-                                              |
-                                           SQLite (only the backend reads and writes it)
+Browser -> Web frontend (5173) -> FastAPI backend (8000) -> AI service (8001)
+                                        |
+                                     SQLite (only the backend reads and writes it)
 ```
 
-1. In the **🔎 Find a class** tab you write, for example, *power pilates in tel aviv at 20:00*.
+1. On the website you write, for example, *power pilates in tel aviv at 20:00*.
 2. The backend sends the text and today's date to the **AI service** (`ai-service/`, FastAPI + Pydantic AI). The AI only **proposes** search filters: sport, city, weekday, time range, level.
 3. The backend **validates** those filters with its own rules (for example, a weekday must be 0–6) and searches its own catalog, so it can only return classes that exist and still have free spots.
 4. The page shows what the AI understood and each matching class. **Sign me up** takes a spot and adds the class to your workouts.
@@ -67,6 +67,49 @@ Example: Power Pilates in Tel Aviv between 19:30 and 20:30:
 ```bash
 curl "http://127.0.0.1:8000/classes/search?sport=power%20pilates&city=tel%20aviv&time_from=19:30&time_to=20:30"
 ```
+
+## Web frontend (EX3)
+
+The product's website, **Where's my Pilates?**, lives in `web/`: a boutique-style homepage with an AI search box, "How it works", class types and studio cities (each one starts a search), class cards with **Sign me up**, summary cards, and **My schedule** (add, edit and delete workouts in a dialog). It is plain HTML, CSS and JavaScript, served by a small FastAPI server (`web/server.py`) that also passes every `/api/...` request on to the backend. The browser therefore talks to one address only, and the page never reaches the database or the AI service.
+
+Inside the page, every request goes through `web/static/api.js`; a test checks that no other file calls `fetch`.
+
+It also has a **studio map** (Leaflet with OpenStreetMap; the library is included in `web/static/vendor/leaflet/`, and pins come from `web/static/studios.json`, approximate locations of the demo studios), a **weekly calendar** for your workouts (click a workout to edit it), a "Filling fast" badge when a class has 3 spots or fewer, and gentle fade-in animations (off when the system asks for reduced motion).
+
+### Images
+The page works without photos: it shows its own illustrations and colours. To use photos, put JPG files with these names in `web/static/img/`, and the page picks them up by itself:
+
+| File | Where it appears | Shape |
+|---|---|---|
+| `hero.jpg` | First screen, inside the arch | portrait, about 4:5 |
+| `mat.jpg`, `reformer.jpg`, `power.jpg`, `stretch.jpg` | Class type cards | landscape, about 4:3 |
+| `tel-aviv.jpg`, `jerusalem.jpg`, `haifa.jpg` | City cards | landscape, about 3:2 |
+
+Keep each file under about 300 KB. The current images were AI-generated with Google AI Studio, then resized; the footer says so.
+
+### Run the website
+Start the AI service and the backend (see below), then, from `web/`:
+```bash
+uv sync
+uv run uvicorn server:app --reload --port 5173
+```
+Open http://127.0.0.1:5173.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `BACKEND_URL` | `http://localhost:8000` | Where the web server sends `/api/...` requests |
+
+**WSL tip:** if the Windows browser cannot open the page, add `--host 0.0.0.0` and open `http://<output of hostname -I>:5173`. Only port 5173 is needed, because the browser never calls the backend directly.
+
+### Test the website
+From `web/`:
+```bash
+uv run playwright install --with-deps chromium   # once
+uv run pytest -v
+```
+`tests/test_server.py` checks the server and its `/api` pass-through (backend down gives a clear 503, a lost reply gives 504, only the backend's own paths are reachable). `tests/test_ui.py` opens the page in a real browser with a faked backend: landing page, empty schedule, schedule and summary cards, Find a class, Sign me up, a full class, AI down (the filters open), filter search, backend down banner, and the add-workout checks and 422 messages, the class-type and city cards, the "Filling fast" badge, the calendar's week navigation and editing, and the map (12 pins; a pin's "See classes" shows only that studio).
+
+The Streamlit frontend in `frontend/` is the EX2 version, kept until the final release.
 
 ## Requirements
 - Python 3.12
@@ -229,7 +272,14 @@ backend/
 ├── Dockerfile          # Container image for the API
 ├── .env.example        # Example configuration
 └── examples.http       # Ready-made requests (REST Client)
-frontend/
+web/
+├── server.py         # Serves the page, passes /api/... to the backend
+├── static/           # index.html, styles.css, app.js, api.js (the only file that calls fetch)
+│   ├── studios.json  # Map pins for the demo studios
+│   ├── img/          # Optional photos (see "Images")
+│   └── vendor/       # Leaflet map library (BSD-2-Clause licence included)
+└── tests/            # Server tests and real-browser UI tests (Playwright)
+frontend/             # EX2 Streamlit version
 ├── api.py            # Every HTTP call to the backend
 ├── streamlit_app.py  # The Streamlit page
 ├── stats.py          # Summary numbers for the cards (pure functions)
@@ -247,6 +297,7 @@ ai-service/
 - **Help received:** environment setup (WSL, uv, Python 3.12, Git, Docker), explanations of FastAPI, Pydantic, SQLModel and pytest, suggested code for the models, database, repository, endpoints, tests and Dockerfile, and help debugging a `main` naming conflict and Docker permissions in WSL.
 - **Checks I ran:** `uv run pytest -v` (11 passed); every endpoint by hand in `/docs` (201, 200, 204, 404, 422); a workout still exists after restarting the server locally, and after replacing the Docker container with the same volume; `docker exec backend id` shows `appuser`.
 - **EX2 frontend:** Claude suggested the Streamlit page, `api.py`, the tests and the README sections, following the course's Lecture 4 and 5 patterns. I ran the page in my browser and checked add, edit (persists after reload), delete, and the message shown when the backend is stopped; I ran `uv run pytest` in `frontend/`.
+- **EX3 website:** Claude suggested the web frontend (page, styles, illustration, server and tests) after I chose to replace Streamlit with a custom website. I ran it with the real backend and the real Gemini model and signed up for a class in the browser.
 - **EX3 so far:** Claude suggested the demo catalog, the AI service, the backend's AI client and the Find a class tab. I checked the tests in all three folders and tried search, Find a class and Sign me up in the browser.
 
 ## Open-source evidence

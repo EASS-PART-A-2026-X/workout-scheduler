@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where's my Pilates?</title>
+<meta name="description" content="Tell us the Pilates class you feel like, in your own words. We find real classes with free spots, and you book in one click.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 30s10-9.5 10-17A10 10 0 0 0 6 13c0 7.5 10 17 10 17z' fill='%233a2a4f'/%3E%3Ccircle cx='16' cy='13' r='5' fill='none' stroke='%23f3d7cd' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#top" aria-label="Where's my Pilates? home">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M16 30s10-9.5 10-17A10 10 0 0 0 6 13c0 7.5 10 17 10 17z" fill="#3a2a4f"/><circle cx="16" cy="13" r="5" fill="none" stroke="#f3d7cd" stroke-width="3"/></svg>
+    <span>where's my pilates?</span>
+  </a>
+  <nav>
+    <a href="#how">How it works</a>
+    <a href="#classes">Classes</a>
+    <a href="#studios">Studios</a>
+    <a href="#schedule">My schedule</a>
+    <a class="btn small" href="#top" id="nav-find">Find a class</a>
+  </nav>
+</header>
+
+<div class="banner" id="banner" role="alert" hidden>
+  <span id="banner-text"></span>
+  <button type="button" class="btn small light" id="banner-retry">Try again</button>
+</div>
+
+<main id="top">
+  <section class="hero" id="find">
+    <div class="hero-text">
+      <p class="eyebrow">Boutique Pilates in Tel Aviv, Jerusalem and Haifa</p>
+      <h1>Where's my Pilates?</h1>
+      <p class="sub">Tell us the class you feel like, in your own words. We find real classes with a free spot, and you book in one click.</p>
+      <form id="ask" class="ask" autocomplete="off">
+        <label for="ask-text" class="sr">What class are you looking for?</label>
+        <input id="ask-text" name="ask-text" maxlength="500" placeholder="power pilates in tel aviv at 20:00">
+        <button type="submit" class="btn" id="ask-go">Find classes</button>
+      </form>
+      <p class="ask-note" id="ask-note">An AI turns your words into search filters. Only real classes are shown.</p>
+      <div class="chips" id="examples">
+        <span class="try">Try:</span>
+        <button type="button" class="chip">power pilates in tel aviv at 20:00</button>
+        <button type="button" class="chip">reformer tomorrow morning in haifa</button>
+        <button type="button" class="chip">easy stretch in jerusalem on sunday</button>
+      </div>
+      <button type="button" class="link" id="toggle-filters" aria-expanded="false" aria-controls="filters">Prefer filters? Search without AI</button>
+      <form id="filters" class="filters" hidden>
+        <label>Class<select id="f-sport"><option value="">Any class</option><option>Mat Pilates</option><option>Reformer Pilates</option><option>Power Pilates</option><option>Stretch</option></select></label>
+        <label>City<select id="f-city"><option value="">Any city</option><option>Tel Aviv</option><option>Jerusalem</option><option>Haifa</option></select></label>
+        <label>Day<select id="f-day"><option value="">Any day</option><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label>
+        <label>Time<select id="f-time"><option value="">Any time</option><option value="06:00-12:00">Morning</option><option value="12:00-17:00">Afternoon</option><option value="17:00-22:00">Evening</option></select></label>
+        <button type="submit" class="btn light" id="f-go">Search</button>
+      </form>
+    </div>
+
+    <figure class="art" aria-label="Illustration: a woman doing The Hundred on a Pilates reformer, framed by an arch">
+      <div class="hero-photo" data-photo="img/hero.jpg" role="img" aria-label="A bright Pilates studio with reformers"></div>
+      <svg viewBox="0 0 460 520" role="img" aria-hidden="true">
+        <!-- arch window -->
+        <path d="M30 520 V230 A200 200 0 0 1 430 230 V520 Z" fill="#f3d7cd"/>
+        <path d="M70 520 V240 A160 160 0 0 1 390 240 V520 Z" fill="#f8e6df"/>
+        <!-- sun and plant -->
+        <circle cx="318" cy="168" r="44" fill="#e9b9a8"/>
+        <path d="M62 520 C60 470 66 440 74 420" stroke="#7e9b86" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path d="M74 430 C92 412 108 412 118 418 C104 432 88 436 74 430 Z" fill="#9bb7a4"/>
+        <path d="M70 456 C52 440 40 442 32 448 C46 462 60 464 70 456 Z" fill="#9bb7a4"/>
+        <path d="M66 486 C86 472 100 474 108 480 C94 494 78 496 66 486 Z" fill="#7e9b86"/>
+        <!-- floor -->
+        <rect x="30" y="470" width="400" height="50" fill="#ead0c6"/>
+        <ellipse cx="236" cy="470" rx="180" ry="10" fill="#dcbcb0"/>
+        <!-- reformer -->
+        <rect x="78" y="428" width="12" height="42" rx="4" fill="#b98f6a"/>
+        <rect x="380" y="428" width="12" height="42" rx="4" fill="#b98f6a"/>
+        <rect x="64" y="404" width="342" height="30" rx="15" fill="#d9b48f"/>
+        <rect x="64" y="422" width="342" height="12" rx="6" fill="#c39b75"/>
+        <rect x="80" y="398" width="310" height="8" rx="4" fill="#fffaf6"/>
+        <rect x="372" y="318" width="10" height="88" rx="5" fill="#fffaf6"/>
+        <rect x="394" y="318" width="10" height="88" rx="5" fill="#efe3dc"/>
+        <rect x="364" y="308" width="48" height="14" rx="7" fill="#3a2a4f"/>
+        <path d="M296 392 l7 -9 l7 9 l7 -9 l7 9 l7 -9 l7 9 l7 -9 l7 9 l7 -9 l7 9" fill="none" stroke="#fffaf6" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="104" y="376" width="190" height="24" rx="10" fill="#fffaf6"/>
+        <rect x="104" y="390" width="190" height="10" rx="5" fill="#efe3dc"/>
+        <rect x="86" y="368" width="30" height="16" rx="7" fill="#efe3dc"/>
+        <!-- woman doing The Hundred -->
+        <path d="M180 376 C192 360 212 358 226 364 L310 276 C316 270 326 272 328 280 C330 286 328 290 324 294 L242 378 Z" fill="#3a2a4f"/>
+        <path d="M236 370 L318 286" stroke="#56436f" stroke-width="5" stroke-linecap="round"/>
+        <path d="M318 278 C325 265 338 256 350 252 C348 263 340 276 329 285 Z" fill="#e7b493"/>
+        <path d="M124 364 C136 350 162 348 188 356 L192 376 L136 378 C126 376 120 370 124 364 Z" fill="#9bb7a4"/>
+        <path d="M136 378 L192 376 L190 368 L134 370 Z" fill="#7e9b86"/>
+        <path d="M116 360 C118 352 126 348 134 350 L136 362 Z" fill="#e7b493"/>
+        <circle cx="113" cy="347" r="15" fill="#e7b493"/>
+        <path d="M98 347 C95 332 108 324 120 328 C126 330 129 336 128 341 C122 335 113 335 106 341 Z" fill="#3a2a4f"/>
+        <circle cx="94" cy="342" r="8" fill="#3a2a4f"/>
+        <path d="M146 358 C170 351 194 347 216 345" fill="none" stroke="#e7b493" stroke-width="10" stroke-linecap="round"/>
+        <circle cx="220" cy="345" r="6" fill="#e7b493"/>
+        <path d="M204 330 v-10 M218 328 v-10 M232 330 v-10" stroke="#e9b9a8" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+    </figure>
+  </section>
+
+  <section class="results" id="results" aria-live="polite" hidden>
+    <div class="wrap">
+      <div class="results-head">
+        <h2 id="results-title">Classes for you</h2>
+        <div class="understood" id="understood"></div>
+      </div>
+      <div class="cards" id="cards"></div>
+    </div>
+  </section>
+
+  <section class="how reveal" id="how">
+    <div class="wrap">
+      <h2>Booking a class shouldn't take ten minutes.</h2>
+      <ol class="steps">
+        <li><span class="num">1</span><h3>Say what you feel like</h3><p>"Reformer tomorrow morning in Haifa." Plain words, the way you'd text a friend.</p></li>
+        <li><span class="num">2</span><h3>See real classes</h3><p>The AI turns your words into filters. Only classes that exist and still have a spot are shown.</p></li>
+        <li><span class="num">3</span><h3>Book in one click</h3><p>Sign up, and the class lands in your schedule with the studio's address.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="kinds reveal" id="classes">
+    <div class="wrap">
+      <h2>Find the class that fits your day</h2>
+      <div class="kind-grid">
+        <button type="button" class="kind" data-ask="mat pilates this week"><span class="k-photo" data-photo="img/mat.jpg"></span><span class="k-name">Mat Pilates</span><span class="k-text">Classic floor work for core, posture and breathing. A great place to start.</span><span class="k-go">Find mat classes</span></button>
+        <button type="button" class="kind" data-ask="reformer pilates this week"><span class="k-photo" data-photo="img/reformer.jpg"></span><span class="k-name">Reformer Pilates</span><span class="k-text">The sliding carriage and springs add support and resistance to every move.</span><span class="k-go">Find reformer classes</span></button>
+        <button type="button" class="kind" data-ask="power pilates this week"><span class="k-photo" data-photo="img/power.jpg"></span><span class="k-name">Power Pilates</span><span class="k-text">A faster, stronger flow when you want to sweat.</span><span class="k-go">Find power classes</span></button>
+        <button type="button" class="kind" data-ask="stretch class this week"><span class="k-photo" data-photo="img/stretch.jpg"></span><span class="k-name">Stretch</span><span class="k-text">Slow, gentle mobility to open up after a long day.</span><span class="k-go">Find stretch classes</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="studios reveal" id="studios">
+    <div class="wrap">
+      <h2>Studios in three cities</h2>
+      <div class="city-grid" id="cities">
+        <button type="button" class="city" data-city="Tel Aviv" data-photo="img/tel-aviv.jpg"><span class="c-name">Tel Aviv</span><span class="c-count">Studios by the sea and on Rothschild</span></button>
+        <button type="button" class="city" data-city="Jerusalem" data-photo="img/jerusalem.jpg"><span class="c-name">Jerusalem</span><span class="c-count">From Emek Refaim to the city center</span></button>
+        <button type="button" class="city" data-city="Haifa" data-photo="img/haifa.jpg"><span class="c-name">Haifa</span><span class="c-count">On the Carmel and by the bay</span></button>
+      </div>
+      <div class="map-wrap">
+        <div id="map" class="map" role="region" aria-label="Map of studios"></div>
+        <p class="map-note">Tap a pin to see that studio's classes. Locations are approximate.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="week reveal" id="schedule">
+    <div class="wrap">
+      <div class="schedule-head">
+        <h2>Your week</h2>
+        <button type="button" class="btn" id="add">Add workout</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>Workouts planned</span><strong id="stat-total">0</strong></div>
+        <div class="stat"><span>Minutes this week</span><strong id="stat-week">0</strong></div>
+        <div class="stat"><span>Next workout</span><strong id="stat-next">None yet</strong></div>
+      </div>
+      <div class="cal-bar">
+        <button type="button" class="btn small light" id="week-prev" aria-label="Previous week">‹</button>
+        <strong id="week-label">This week</strong>
+        <button type="button" class="btn small light" id="week-next" aria-label="Next week">›</button>
+        <button type="button" class="link" id="week-today" hidden>Back to this week</button>
+      </div>
+      <div id="sched-list" class="calendar"><p class="muted">Loading your workouts...</p></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <div class="foot-brand">where's my pilates?</div>
+      <p>Find a class in one sentence. Book in one click.</p>
+    </div>
+    <p class="small">The studios and classes are invented demo data. Signing up happens in this app only, not at a real studio. Map data © OpenStreetMap contributors. Images are AI-generated (Google AI Studio). EASS final project.</p>
+  </div>
+</footer>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <form id="editor-form" method="dialog" novalidate>
+    <h2 id="editor-title">Add a workout</h2>
+    <label>Sport<input id="e-sport" maxlength="50" placeholder="e.g. Pilates" required></label>
+    <div class="row">
+      <label>Date<input id="e-date" type="date" required></label>
+      <label>Start time<input id="e-time" type="time" required></label>
+    </div>
+    <div class="row">
+      <label>Minutes<input id="e-minutes" type="number" min="1" max="300" value="45" required></label>
+      <label>Intensity<select id="e-intensity"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+    </div>
+    <label>Notes (optional)<input id="e-notes" maxlength="200"></label>
+    <p class="form-error" id="e-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="btn danger" id="e-delete" hidden>Delete</button>
+      <span class="grow"></span>
+      <button type="button" class="btn light" id="e-cancel">Cancel</button>
+      <button type="submit" class="btn" id="e-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="vendor/leaflet/leaflet.js" defer></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
