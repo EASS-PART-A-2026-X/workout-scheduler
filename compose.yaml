@@ -1,0 +1,57 @@
+# Runs the whole product: website -> backend -> AI service.
+# Start:  docker compose up --build
+# Open:   http://localhost:5173
+# Secrets (GOOGLE_API_KEY) come from the git-ignored .env file next to this one.
+
+services:
+  ai-service:
+    build: ./ai-service
+    environment:
+      AI_MODEL: ${AI_MODEL:-test}          # "test" works offline with no key
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      AI_SERVICE_URL: http://ai-service:8001
+      TIMEZONE: Asia/Jerusalem
+    volumes:
+      - backend-data:/app/data             # workouts and bookings survive restarts
+    ports:
+      - "8000:8000"
+    depends_on:
+      ai-service:
+        condition: service_started         # the backend still works if the AI is down
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "5173:5173"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5173/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  backend-data:

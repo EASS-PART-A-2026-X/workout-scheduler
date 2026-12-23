@@ -173,7 +173,28 @@ uv run pytest -v
 ```
 The tests use a separate in-memory database, so they never touch `data/app.db`. `test_workout_survives_restart` checks that data is still there after a restart.
 
-## Run with Docker
+## Run everything with Docker Compose (EX3)
+One command starts the three services: **web** (5173) -> **backend** (8000) -> **ai-service** (8001).
+```bash
+docker compose up --build -d --wait
+```
+Open http://localhost:5173 (on WSL, if the Windows browser cannot reach it, use the address from `hostname -I`).
+
+- **AI model:** read from the git-ignored `.env` next to `compose.yaml` (`AI_MODEL`, `GOOGLE_API_KEY`). Without it, `AI_MODEL=test` is used, which works offline with no key.
+- **Persistent data:** the backend database lives in the named volume `backend-data`. The demo catalog is loaded once, on the first start. Workouts and bookings survive `docker compose restart` and `docker compose down` / `up`. Only `docker compose down -v` deletes them.
+- **Health:** every service has a Docker health check, and the web service starts only after the backend is healthy.
+- **Failure handling:** if the AI service stops, AI search answers 503 with a clear message, and everything else keeps working.
+
+Check the running stack from the outside (8 checks, including a restart and the AI being down):
+```bash
+./scripts/smoke.sh
+```
+Stop it:
+```bash
+docker compose down
+```
+
+## Run only the backend with Docker
 From the repository root:
 ```bash
 docker build -t workout-scheduler backend
@@ -273,6 +294,7 @@ backend/
 ├── .env.example        # Example configuration
 └── examples.http       # Ready-made requests (REST Client)
 web/
+├── Dockerfile        # Container image for the website
 ├── server.py         # Serves the page, passes /api/... to the backend
 ├── static/           # index.html, styles.css, app.js, api.js (the only file that calls fetch)
 │   ├── studios.json  # Map pins for the demo studios
@@ -285,7 +307,10 @@ frontend/             # EX2 Streamlit version
 ├── stats.py          # Summary numbers for the cards (pure functions)
 ├── tests/            # AppTest tests (including Find a class) and the import-boundary test
 └── e2e/              # One real-browser test (Playwright)
+compose.yaml          # Runs web + backend + ai-service together, with a data volume and health checks
+scripts/smoke.sh      # Checks the running stack from the outside
 ai-service/
+├── Dockerfile        # Container image for the AI service
 ├── app/schemas.py    # Request and ClassQuery contract
 ├── app/agent.py      # Pydantic AI agent: plain words -> search filters
 ├── app/main.py       # FastAPI app: POST /parse
