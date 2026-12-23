@@ -2,6 +2,15 @@
 
 import datetime as dt
 from collections.abc import Iterable, Mapping
+from zoneinfo import ZoneInfo
+
+# Workout times are local wall-clock times (Israel), even on a server in UTC.
+TIMEZONE = ZoneInfo("Asia/Jerusalem")
+
+
+def local_now() -> dt.datetime:
+    """The current local time, without time zone info, like the workout times."""
+    return dt.datetime.now(TIMEZONE).replace(tzinfo=None)
 
 
 def starts_at(workout: Mapping) -> dt.datetime:

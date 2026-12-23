@@ -12,6 +12,15 @@ st.caption("Plan your Pilates week: add, edit and track your workouts.")
 
 INTENSITIES = ["low", "medium", "high"]
 INTENSITY_ICONS = {"low": "🟢", "medium": "🟡", "high": "🔴"}
+SPORTS = ["Mat Pilates", "Reformer Pilates", "Power Pilates", "Stretch"]
+CITIES = ["Tel Aviv", "Jerusalem", "Haifa"]
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+TIMES_OF_DAY = {
+    "Morning": ("06:00", "12:00"),
+    "Afternoon": ("12:00", "17:00"),
+    "Evening": ("17:00", "22:00"),
+}
+ANY = "Any"
 
 # Every ASCII punctuation mark, prefixed with a backslash.
 MARKDOWN_ESCAPES = str.maketrans({c: "\\" + c for c in string.punctuation})
@@ -86,7 +95,7 @@ except api.BackendError as exc:
     st.error(str(exc))
     st.stop()  # nothing else on this page works without the backend
 
-now = dt.datetime.now()
+now = stats.local_now()
 upcoming = stats.next_workout(workouts, now)
 total_col, week_col, next_col = st.columns(3)
 total_col.metric("Total workouts", len(workouts), border=True)
@@ -99,7 +108,7 @@ next_col.metric(
     border=True,
 )
 
-browse, add = st.tabs(["Workouts", "Add a workout"])
+browse, add, find = st.tabs(["Workouts", "Add a workout", "🔎 Find a class"])
 
 with browse:
     if not workouts:
@@ -146,3 +155,103 @@ with add, st.form("add"):
             st.error(str(exc))
         else:
             notify(f"Added {plain(created['sport'])} workout.")
+
+
+def understood(query: dict) -> str:
+    """The AI's filters in words, so the user can check what it understood."""
+    # Words come from the AI, so they are escaped; times are written by this page.
+    parts = [plain(query[key]) for key in ("sport", "city") if query.get(key)]
+    if query.get("weekday") is not None:
+        parts.append(DAYS[query["weekday"]])
+    if query.get("time_from") or query.get("time_to"):
+        start = (query.get("time_from") or "")[:5] or "any time"
+        end = (query.get("time_to") or "")[:5] or "any time"
+        parts.append(f"{start}–{end}")
+    if query.get("level"):
+        parts.append(plain(query["level"]))
+    return " · ".join(parts) or "any class"
+
+
+def show_options(found: dict) -> None:
+    """Draw each matching class as a card with a "Sign me up" button."""
+    if found.get("query") is not None:
+        st.caption(f"Understood: {understood(found['query'])}")
+    if not found["options"]:
+        st.info("No classes with free spots match. Try another day, time or city.")
+    for option in found["options"]:
+        with st.container(border=True):
+            info, action = st.columns([4, 1])
+            icon = INTENSITY_ICONS.get(option["intensity"], "")
+            info.markdown(
+                f"**{plain(option['studio'])}** · {plain(option['address'])}, "
+                f"{plain(option['city'])}  \n"
+                f"{icon} {plain(option['sport'])} · {option['day']} "
+                f"{option['date']} at {option['start_time'][:5]} · "
+                f"{option['duration_minutes']} min · {option['level']} · "
+                f"{option['spots_left']} spots left"
+            )
+            if action.button(
+                "Sign me up", key=f"book-{option['class_id']}", width="stretch"
+            ):
+                try:
+                    workout = api.book_class(option["class_id"])
+                except api.BackendError as exc:
+                    st.error(str(exc))
+                else:
+                    st.session_state.pop("found", None)
+                    notify(
+                        f"Signed up for {plain(workout['sport'])} at "
+                        f"{plain(option['studio'])} on {workout['date']} at "
+                        f"{workout['start_time'][:5]}."
+                    )
+
+
+with find:
+    st.write("Describe the class you want, and the assistant finds real classes.")
+    with st.form("find"):
+        request = st.text_input(
+            "What are you looking for?",
+            max_chars=500,
+            placeholder="power pilates in tel aviv at 20:00",
+            key="find-text",
+        )
+        asked = st.form_submit_button(
+            "✨ Find classes", key="find-submit", width="stretch"
+        )
+    if asked and not request.strip():
+        st.warning("Write what you are looking for first.")
+    elif asked:
+        try:
+            with st.spinner("Asking the AI assistant..."):
+                st.session_state["found"] = api.find_classes(request)
+        except api.BackendError as exc:
+            st.session_state.pop("found", None)
+            st.error(str(exc))
+
+    with st.expander("Or search with filters (no AI)"), st.form("filters"):
+        sport_col, city_col = st.columns(2)
+        day_col, time_col = st.columns(2)
+        sport = sport_col.selectbox("Class", [ANY, *SPORTS], key="filter-sport")
+        city = city_col.selectbox("City", [ANY, *CITIES], key="filter-city")
+        day = day_col.selectbox("Day", [ANY, *DAYS], key="filter-day")
+        time_of_day = time_col.selectbox(
+            "Time", [ANY, *TIMES_OF_DAY], key="filter-time"
+        )
+        if st.form_submit_button("Search", key="filter-submit", width="stretch"):
+            start, end = TIMES_OF_DAY.get(time_of_day, (None, None))
+            filters = {
+                "sport": None if sport == ANY else sport,
+                "city": None if city == ANY else city,
+                "weekday": None if day == ANY else DAYS.index(day),
+                "time_from": start,
+                "time_to": end,
+            }
+            try:
+                options = api.search_classes(filters)
+            except api.BackendError as exc:
+                st.error(str(exc))
+            else:
+                st.session_state["found"] = {"query": None, "options": options}
+
+    if found := st.session_state.get("found"):
+        show_options(found)

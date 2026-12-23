@@ -1,13 +1,25 @@
 import datetime as dt
+import os
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from sqlmodel import Session
 
+from .ai_client import AIUnavailable, parse_request
 from .catalog import ClassFull, ClassRepository
 from .db import engine, init_db
-from .models import ClassOption, Level, WorkoutCreate, WorkoutPublic
+from .models import (
+    ClassOption,
+    ClassQuery,
+    FindRequest,
+    FindResult,
+    Level,
+    WorkoutCreate,
+    WorkoutPublic,
+)
 from .repository import WorkoutRepository
 
 
@@ -40,12 +52,28 @@ RepoDep = Annotated[WorkoutRepository, Depends(get_repo)]
 ClassesDep = Annotated[ClassRepository, Depends(get_classes)]
 
 
+# Class times are local wall-clock times, so "now" must be local too, even on a
+# server that runs in UTC.
+TIMEZONE = ZoneInfo(os.getenv("TIMEZONE", "Asia/Jerusalem"))
+
+
 def get_now() -> dt.datetime:
-    """The current time; tests replace it to get repeatable dates."""
-    return dt.datetime.now()
+    """The current local time; tests replace it to get repeatable dates."""
+    return dt.datetime.now(TIMEZONE).replace(tzinfo=None)
 
 
 NowDep = Annotated[dt.datetime, Depends(get_now)]
+
+
+Parser = Callable[[str, dt.date], ClassQuery]
+
+
+def get_parser() -> Parser:
+    """The function that asks the AI service; tests replace it with a fake."""
+    return parse_request
+
+
+ParserDep = Annotated[Parser, Depends(get_parser)]
 
 
 @app.get("/health")
@@ -112,3 +140,32 @@ def book_class(class_id: int, classes: ClassesDep, now: NowDep) -> WorkoutPublic
     if workout is None:
         raise HTTPException(status_code=404, detail="Class not found")
     return workout
+
+
+@app.post("/classes/find")
+def find_classes(
+    body: FindRequest, classes: ClassesDep, now: NowDep, parse: ParserDep
+) -> FindResult:
+    """Understand a request in plain words, then search the real catalog.
+
+    The AI only proposes filters; this backend validates them and decides which
+    classes exist. If the AI service is down, the normal search still works.
+    """
+    try:
+        query = parse(body.text, now.date())
+    except AIUnavailable:
+        raise HTTPException(
+            status_code=503,
+            detail="The AI assistant is not available right now. "
+            "Use the filters to search instead.",
+        ) from None
+    options = classes.search(
+        now,
+        query.sport,
+        query.city,
+        query.weekday,
+        query.time_from,
+        query.time_to,
+        query.level,
+    )
+    return FindResult(query=query, options=options)

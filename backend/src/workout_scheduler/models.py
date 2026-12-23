@@ -78,3 +78,25 @@ class ClassOption(SQLModel):
     intensity: Intensity
     level: Level
     spots_left: int
+
+
+class ClassQuery(SQLModel):
+    """Search filters, as the AI service proposes them. Checked again here."""
+
+    sport: str | None = Field(default=None, max_length=50)
+    city: str | None = Field(default=None, max_length=40)
+    weekday: int | None = Field(default=None, ge=0, le=6)
+    time_from: dt.time | None = None
+    time_to: dt.time | None = None
+    level: Level | None = None
+
+
+class FindRequest(SQLModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+class FindResult(SQLModel):
+    """What the AI understood, and the real classes that match it."""
+
+    query: ClassQuery
+    options: list[ClassOption]

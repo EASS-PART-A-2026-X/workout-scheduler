@@ -24,6 +24,7 @@ Built with **FastAPI**, **Pydantic** and **SQLModel**. Workouts are stored in a 
 | GET | `/health` | Health check | 200 |
 | GET | `/classes/search` | Find demo-catalog classes with free spots (filters: `sport`, `city`, `weekday` 0=Mon, `time_from`, `time_to`, `level`) | 200 (422 if a filter is invalid) |
 | POST | `/classes/{id}/book` | Take a spot in a class and add it to the schedule | 201 (404 if not found, 409 if full) |
+| POST | `/classes/find` | Understand a request in plain words (through the AI service), then search the catalog | 200 (422 if empty, 503 if the AI service is unavailable) |
 
 ### Example workout
 ```json
@@ -37,7 +38,26 @@ Built with **FastAPI**, **Pydantic** and **SQLModel**. Workouts are stored in a 
 }
 ```
 
-## Demo studio catalog (EX3, in progress)
+## Find a class with AI (EX3, in progress)
+
+Three application services work together:
+
+```
+Browser -> Streamlit frontend (8501) -> FastAPI backend (8000) -> AI service (8001)
+                                              |
+                                           SQLite (only the backend reads and writes it)
+```
+
+1. In the **🔎 Find a class** tab you write, for example, *power pilates in tel aviv at 20:00*.
+2. The backend sends the text and today's date to the **AI service** (`ai-service/`, FastAPI + Pydantic AI). The AI only **proposes** search filters: sport, city, weekday, time range, level.
+3. The backend **validates** those filters with its own rules (for example, a weekday must be 0–6) and searches its own catalog, so it can only return classes that exist and still have free spots.
+4. The page shows what the AI understood and each matching class. **Sign me up** takes a spot and adds the class to your workouts.
+
+If the AI service is down, `/classes/find` answers 503 with a clear message, and the **"Or search with filters (no AI)"** form and the rest of the app keep working.
+
+The AI service never touches the database. Its tests use Pydantic AI's built-in fake models (`TestModel`, `FunctionModel`), so they need no key, no network and cost nothing.
+
+### Demo studio catalog
 
 For EX3 the app helps you find a Pilates class and sign up for it. The studios and classes are **invented demo data** (approved by the instructor): 12 studios in Tel Aviv, Jerusalem and Haifa, with 60 weekly classes (Mat Pilates, Reformer Pilates, Power Pilates, Stretch), each with a limited number of spots. They live in `backend/src/workout_scheduler/seed.py` and are loaded into the database automatically the first time the backend starts.
 
@@ -66,8 +86,23 @@ uv sync
 | Setting | Default | Meaning |
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///./data/app.db` | Where the database is stored |
+| `AI_SERVICE_URL` | `http://localhost:8001` | Where the backend finds the AI service |
+| `TIMEZONE` | `Asia/Jerusalem` | Local time zone for class dates, also on a server running in UTC |
 
 See `backend/.env.example`. The `data/` folder (inside `backend/`) is created automatically on startup and is not committed to Git.
+
+## Run the AI service
+From `ai-service/`:
+```bash
+uv sync
+uv run fastapi dev --port 8001
+```
+With `AI_MODEL` unset it uses Pydantic AI's fake `TestModel` (no key, no cost; its answers are placeholders). To use a free local model with Ollama, set `AI_MODEL=ollama:qwen2.5:7b` and `OLLAMA_BASE_URL=http://localhost:11434/v1`.
+
+Tests, from `ai-service/`:
+```bash
+uv run pytest -v
+```
 
 ## Run locally
 From `backend/`:
@@ -175,10 +210,12 @@ backend/
 │   ├── repository.py   # CRUD operations on the database
 │   ├── catalog.py      # Class search and booking
 │   ├── seed.py         # Invented demo studios and classes, loaded once
+│   ├── ai_client.py    # Calls the AI service and validates its answer
 │   └── main.py         # FastAPI app and endpoints
 ├── tests/
 │   ├── test_workouts.py  # API tests with pytest (including a restart test)
-│   └── test_classes.py   # Catalog loading, search and booking
+│   ├── test_classes.py   # Catalog loading, search and booking
+│   └── test_find.py      # Find a class: AI filters, AI down, invalid AI answers
 ├── Dockerfile          # Container image for the API
 ├── .env.example        # Example configuration
 └── examples.http       # Ready-made requests (REST Client)
@@ -186,8 +223,13 @@ frontend/
 ├── api.py            # Every HTTP call to the backend
 ├── streamlit_app.py  # The Streamlit page
 ├── stats.py          # Summary numbers for the cards (pure functions)
-├── tests/            # AppTest tests and the import-boundary test
+├── tests/            # AppTest tests (including Find a class) and the import-boundary test
 └── e2e/              # One real-browser test (Playwright)
+ai-service/
+├── app/schemas.py    # Request and ClassQuery contract
+├── app/agent.py      # Pydantic AI agent: plain words -> search filters
+├── app/main.py       # FastAPI app: POST /parse
+└── tests/            # Tests with fake models, no key or network
 ```
 
 ## AI use
@@ -195,6 +237,7 @@ frontend/
 - **Help received:** environment setup (WSL, uv, Python 3.12, Git, Docker), explanations of FastAPI, Pydantic, SQLModel and pytest, suggested code for the models, database, repository, endpoints, tests and Dockerfile, and help debugging a `main` naming conflict and Docker permissions in WSL.
 - **Checks I ran:** `uv run pytest -v` (11 passed); every endpoint by hand in `/docs` (201, 200, 204, 404, 422); a workout still exists after restarting the server locally, and after replacing the Docker container with the same volume; `docker exec backend id` shows `appuser`.
 - **EX2 frontend:** Claude suggested the Streamlit page, `api.py`, the tests and the README sections, following the course's Lecture 4 and 5 patterns. I ran the page in my browser and checked add, edit (persists after reload), delete, and the message shown when the backend is stopped; I ran `uv run pytest` in `frontend/`.
+- **EX3 so far:** Claude suggested the demo catalog, the AI service, the backend's AI client and the Find a class tab. I checked the tests in all three folders and tried search, Find a class and Sign me up in the browser.
 
 ## Open-source evidence
 

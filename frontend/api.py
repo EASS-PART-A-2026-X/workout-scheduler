@@ -22,6 +22,23 @@ class Workout(TypedDict):
     notes: str | None
 
 
+class ClassOption(TypedDict):
+    """One bookable class from the demo studio catalog."""
+
+    class_id: int
+    studio: str
+    city: str
+    address: str
+    sport: str
+    day: str
+    date: str
+    start_time: str
+    duration_minutes: int
+    intensity: str
+    level: str
+    spots_left: int
+
+
 class BackendError(Exception):
     """Something went wrong; str(error) is a message you can show to a user."""
 
@@ -43,6 +60,8 @@ def _friendly(response: httpx.Response) -> str:
             return "Please fix: " + "; ".join(problems)
         case 404:
             return "That workout no longer exists. Reload the page."
+        case 409 | 503:
+            return response.json()["detail"]  # the backend's own sentence
         case code:
             return f"The backend failed ({code}). Check its logs."
 
@@ -95,3 +114,19 @@ def update_workout(workout_id: int, workout: dict) -> Workout:
 
 def delete_workout(workout_id: int) -> None:
     _request("DELETE", f"/workouts/{workout_id}")
+
+
+def find_classes(text: str) -> dict:
+    """Ask the backend (and through it the AI) for classes matching plain words."""
+    return _json(_request("POST", "/classes/find", json={"text": text}))
+
+
+def search_classes(filters: dict) -> list[ClassOption]:
+    """The normal search, without AI. Empty filters are left out."""
+    params = {key: value for key, value in filters.items() if value is not None}
+    return _json(_request("GET", "/classes/search", params=params))
+
+
+def book_class(class_id: int) -> Workout:
+    """Take a spot in the class; the backend adds it to the schedule."""
+    return _json(_request("POST", f"/classes/{class_id}/book"))
