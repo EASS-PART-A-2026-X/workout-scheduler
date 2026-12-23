@@ -14,4 +14,5 @@ USER appuser
 
 EXPOSE 8001
 
-CMD ["/app/.venv/bin/fastapi", "run", "app/main.py", "--port", "8001"]
+# The hosting site may choose the port (PORT); locally it is 8001.
+CMD ["sh", "-c", "exec /app/.venv/bin/fastapi run app/main.py --port ${PORT:-8001}"]

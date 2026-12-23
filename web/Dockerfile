@@ -15,4 +15,5 @@ USER appuser
 
 EXPOSE 5173
 
-CMD ["/app/.venv/bin/fastapi", "run", "server.py", "--port", "5173"]
+# The hosting site may choose the port (PORT); locally it is 5173.
+CMD ["sh", "-c", "exec /app/.venv/bin/fastapi run server.py --port ${PORT:-5173}"]

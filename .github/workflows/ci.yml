@@ -40,11 +40,44 @@ jobs:
       - name: Tests
         run: uv run pytest -v
 
+  # The backend tests again, on PostgreSQL like the deployed site (Render).
+  backend-postgres:
+    name: test (backend on PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      TEST_DATABASE_URL: postgresql://app:app@localhost:5432/test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Tests (the PostgreSQL tests run instead of being skipped)
+        run: uv run pytest -v -rs
+
   # Build the three images, start them together, and check them from the outside.
   compose:
     name: docker compose smoke test
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, backend-postgres]
     steps:
       - uses: actions/checkout@v5
       - name: Build and start the stack

@@ -196,6 +196,26 @@ Stop it:
 docker compose down
 ```
 
+## Deploy (Render, free)
+**Live site:** https://wheres-my-pilates.onrender.com
+
+`render.yaml` is a Render Blueprint. It creates everything on Render's free plan, in Frankfurt:
+
+| Render service | What it runs | Settings |
+|---|---|---|
+| `wheres-my-pilates` (web) | `web/` | `BACKEND_URL`, `POSTHOG_KEY` (secret, asked once), `POSTHOG_HOST` |
+| `wheres-my-pilates-api-adit` (web) | `backend/` | `DATABASE_URL` from the database, `AI_SERVICE_URL`, `TIMEZONE` |
+| `wheres-my-pilates-ai-adit` (web) | `ai-service/` | `AI_MODEL`, `GOOGLE_API_KEY` (secret, asked once) |
+| `wheres-my-pilates-db` | PostgreSQL | Free database |
+
+**Deploy:** on [render.com](https://render.com), sign in with GitHub, choose **New -> Blueprint**, pick this repository, fill in `GOOGLE_API_KEY` and `POSTHOG_KEY`, then **Apply**. After that, every push to `main` deploys again.
+
+- **Data:** on Render the backend uses PostgreSQL (`DATABASE_URL`), because a free service's own disk is erased when it restarts. Locally and in Docker Compose it uses SQLite. `backend/src/workout_scheduler/db.py` accepts both; CI runs the backend tests on PostgreSQL too.
+- **Secrets:** the two keys are typed into Render once and never stored in Git.
+- **Ports:** each Dockerfile listens on `$PORT` when the host sets it, otherwise on its usual port.
+- **Free-plan limits:** a service sleeps after 15 minutes without visits; the first visit after that takes about a minute (the first AI search can take a little longer, because the AI service wakes up too). Render's free PostgreSQL expires 30 days after it is created; before then, upgrade it or point `DATABASE_URL` at another free PostgreSQL (for example Neon).
+- **If a service gets a different address:** Render adds a few letters to a name that is already taken. Then copy the real address from the Render dashboard into `AI_SERVICE_URL` (backend) or `BACKEND_URL` (web), and save.
+
 ## Product analytics (PostHog)
 The website sends a few product events to [PostHog](https://posthog.com), so we can see how the product is used:
 
@@ -215,6 +235,7 @@ The website sends a few product events to [PostHog](https://posthog.com), so we 
 ## Continuous integration (CI)
 `.github/workflows/ci.yml` runs on every push to `main`, on every pull request, and on version tags such as `v1.0.0`:
 1. **test** (4 jobs in parallel: backend, ai-service, frontend, web): `ruff check`, `ruff format --check`, then `pytest` (the web job also installs Chromium for the Playwright UI tests).
+   Plus **test (backend on PostgreSQL)**: the backend tests with a PostgreSQL service container, like the deployed site.
 2. **docker compose smoke test**: builds the three images, starts them with `docker compose up --wait`, runs `scripts/smoke.sh`, prints the logs if anything failed, then removes everything.
 
 No secrets are needed: CI uses the offline test model (`AI_MODEL=test`). The badge at the top of this README shows the latest result.
@@ -305,7 +326,7 @@ uv run ruff check . && uv run ruff format --check .
 backend/
 ├── src/workout_scheduler/
 │   ├── models.py       # SQLModel/Pydantic models and validation
-│   ├── db.py           # Database connection (DATABASE_URL) and table creation
+│   ├── db.py           # Database connection (SQLite or PostgreSQL via DATABASE_URL) and table creation
 │   ├── repository.py   # CRUD operations on the database
 │   ├── catalog.py      # Class search and booking
 │   ├── seed.py         # Invented demo studios and classes, loaded once
@@ -314,7 +335,8 @@ backend/
 ├── tests/
 │   ├── test_workouts.py  # API tests with pytest (including a restart test)
 │   ├── test_classes.py   # Catalog loading, search and booking
-│   └── test_find.py      # Find a class: AI filters, AI down, invalid AI answers
+│   ├── test_find.py      # Find a class: AI filters, AI down, invalid AI answers
+│   └── test_db.py        # SQLite and PostgreSQL settings; PostgreSQL round trips (CI)
 ├── Dockerfile          # Container image for the API
 ├── .env.example        # Example configuration
 └── examples.http       # Ready-made requests (REST Client)
@@ -334,6 +356,7 @@ frontend/             # EX2 Streamlit version
 ├── tests/            # AppTest tests (including Find a class) and the import-boundary test
 └── e2e/              # One real-browser test (Playwright)
 .github/workflows/ci.yml  # CI: lint, tests and the Docker Compose smoke test
+render.yaml           # Free deployment on Render (Blueprint): 3 services + PostgreSQL
 compose.yaml          # Runs web + backend + ai-service together, with a data volume and health checks
 scripts/smoke.sh      # Checks the running stack from the outside
 ai-service/

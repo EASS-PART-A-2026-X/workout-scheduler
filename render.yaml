@@ -1,0 +1,62 @@
+# Render Blueprint: deploys the whole product for free.
+# Render reads this file when you choose New -> Blueprint and pick this repository.
+# Steps and troubleshooting: see "Deploy (Render)" in README.md.
+
+databases:
+  - name: wheres-my-pilates-db
+    plan: free
+    region: frankfurt
+    databaseName: pilates
+    user: pilates
+
+services:
+  # 1. The AI service: plain words -> search filters (Gemini).
+  - type: web
+    name: wheres-my-pilates-ai-adit
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./ai-service
+    dockerfilePath: ./ai-service/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: AI_MODEL
+        value: google:gemini-3.5-flash-lite
+      - key: GOOGLE_API_KEY
+        sync: false            # Render asks for it once; it is never stored in Git
+
+  # 2. The backend: workouts, the class catalog and bookings, in PostgreSQL.
+  - type: web
+    name: wheres-my-pilates-api-adit
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: wheres-my-pilates-db
+          property: connectionString
+      - key: AI_SERVICE_URL
+        value: https://wheres-my-pilates-ai-adit.onrender.com
+      - key: TIMEZONE
+        value: Asia/Jerusalem
+
+  # 3. The website people open.
+  - type: web
+    name: wheres-my-pilates
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./web
+    dockerfilePath: ./web/Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: BACKEND_URL
+        value: https://wheres-my-pilates-api-adit.onrender.com
+      - key: POSTHOG_KEY
+        sync: false            # the phc_ key from PostHog
+      - key: POSTHOG_HOST
+        value: https://us.i.posthog.com
