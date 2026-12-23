@@ -97,7 +97,17 @@ From `ai-service/`:
 uv sync
 uv run fastapi dev --port 8001
 ```
-With `AI_MODEL` unset it uses Pydantic AI's fake `TestModel` (no key, no cost; its answers are placeholders). To use a free local model with Ollama, set `AI_MODEL=ollama:qwen2.5:7b` and `OLLAMA_BASE_URL=http://localhost:11434/v1`.
+With `AI_MODEL` unset it uses Pydantic AI's fake `TestModel` (no key, no cost; its answers are placeholders).
+
+**Real model (free):** Google Gemini through the `google:` route.
+1. Get a free API key at Google AI Studio ("Get API key").
+2. In the repository root, copy `.env.example` to `.env` and paste the key into `GOOGLE_API_KEY`. `.env` is git-ignored.
+3. Start the service with the settings file, from `ai-service/`:
+   ```bash
+   uv run --env-file ../.env fastapi dev --port 8001
+   ```
+
+The model id is set in `.env` (`AI_MODEL=google:gemini-3.5-flash-lite`). Model ids are retired over time: check Google's model and deprecation pages before relying on one. A free local model also works: `AI_MODEL=ollama:qwen2.5:7b` with `OLLAMA_BASE_URL=http://localhost:11434/v1`.
 
 Tests, from `ai-service/`:
 ```bash

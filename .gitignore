@@ -12,3 +12,6 @@ wheels/
 # Database (runtime data)
 data/
 *.db
+
+# Secrets (API keys): never commit
+.env
