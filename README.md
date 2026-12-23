@@ -1,5 +1,7 @@
 # Workout Scheduler
 
+[![CI](https://github.com/EASS-PART-A-2026-X/workout-scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/EASS-PART-A-2026-X/workout-scheduler/actions/workflows/ci.yml)
+
 A REST API for scheduling workouts (for example, Pilates classes).
 Built with **FastAPI**, **Pydantic** and **SQLModel**. Workouts are stored in a **SQLite** database, so they survive a restart.
 
@@ -194,6 +196,13 @@ Stop it:
 docker compose down
 ```
 
+## Continuous integration (CI)
+`.github/workflows/ci.yml` runs on every push to `main`, on every pull request, and on version tags such as `v1.0.0`:
+1. **test** (4 jobs in parallel: backend, ai-service, frontend, web): `ruff check`, `ruff format --check`, then `pytest` (the web job also installs Chromium for the Playwright UI tests).
+2. **docker compose smoke test**: builds the three images, starts them with `docker compose up --wait`, runs `scripts/smoke.sh`, prints the logs if anything failed, then removes everything.
+
+No secrets are needed: CI uses the offline test model (`AI_MODEL=test`). The badge at the top of this README shows the latest result.
+
 ## Run only the backend with Docker
 From the repository root:
 ```bash
@@ -307,6 +316,7 @@ frontend/             # EX2 Streamlit version
 ├── stats.py          # Summary numbers for the cards (pure functions)
 ├── tests/            # AppTest tests (including Find a class) and the import-boundary test
 └── e2e/              # One real-browser test (Playwright)
+.github/workflows/ci.yml  # CI: lint, tests and the Docker Compose smoke test
 compose.yaml          # Runs web + backend + ai-service together, with a data volume and health checks
 scripts/smoke.sh      # Checks the running stack from the outside
 ai-service/
