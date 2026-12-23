@@ -1,0 +1,27 @@
+# AI evaluation
+
+How well does the AI turn plain words into search filters?
+
+- **Dataset:** `cases.json`, 12 requests with the correct filters. "Today" is fixed (Wednesday 2026-12-23), so "today" and "tomorrow" always mean the same day. A field that is not in `expected` must be null, so an invented value counts as a mistake.
+- **What it covers:** exact times, morning/afternoon/evening, today/tomorrow/a weekday, levels ("easy" means beginner), a sport we do not have (yoga), a Hebrew request, and a prompt-injection attempt.
+- **Score:** every case is checked on the 6 fields (sport, city, weekday, time_from, time_to, level). "Fully correct" means all 6 are right. A failed call counts as wrong on every field.
+- **Tests:** `tests/test_eval.py` checks the dataset and the scoring with fake models (no key, runs in CI).
+
+## Run it
+```bash
+# against a running AI service (local, Docker, or the deployed one)
+uv run python eval/run_eval.py --url http://localhost:8001 --label "my run"
+# or call the model in AI_MODEL directly (needs GOOGLE_API_KEY in ../.env)
+uv run --env-file ../.env python eval/run_eval.py
+```
+Each run is saved in `results/` as Markdown and JSON.
+
+## Results
+| Date | Model | Fully correct | Field accuracy | Notes |
+|---|---|---|---|---|
+| 2026-12-23 | gemini-3.5-flash-lite (by hand, 6 requests) | 5 / 6 | - | "at 20:00" also set today's weekday |
+| 2026-12-23 | gemini-3.5-flash-lite, deployed ([baseline](results/2026-12-23-baseline.md)) | 10 / 12 | 93% | Same "today" mistake plus an invented level; one call failed with a 500 |
+
+**What we changed after the baseline:**
+1. The instructions now say that a time alone does not mean today, and never to guess a level.
+2. When the model fails (for example a free-plan rate limit), the AI service answers **503** with a clear message instead of crashing with a 500. Tests cover both.
