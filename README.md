@@ -196,6 +196,22 @@ Stop it:
 docker compose down
 ```
 
+## Product analytics (PostHog)
+The website sends a few product events to [PostHog](https://posthog.com), so we can see how the product is used:
+
+| Event | When | Properties |
+|---|---|---|
+| `$pageview` | The page opens | (PostHog's own) |
+| `class_search` | Any search shows results | `method` (ai, filters, city), `from` (search_box, example, class_card, city_card, map_pin, filters), the filters (sport, city, weekday, times, level), `results` |
+| `search_failed` | The AI search fails | `status` (for example 503 when the AI service is down) |
+| `class_booked` / `booking_failed` | "Sign me up" | `sport`, `studio` / `status` |
+| `workout_created` / `workout_updated` / `workout_deleted` | The workout editor | `sport`, `intensity` |
+
+- **Privacy:** what people type is never sent, only the filters the AI produced. No autocapture and no session recordings.
+- **Off by default:** analytics runs only when `POSTHOG_KEY` is set (in `.env` for Docker Compose, or in the hosting settings). Tests and CI run without it.
+- **How:** `web/server.py` serves `/config.js` with the key and host; `web/static/analytics.js` is the only file that talks to PostHog, and it loads the PostHog library from `web/static/vendor/posthog/` (Apache-2.0) only when a key is set.
+- **Tests:** a browser test checks that a search and a booking send `class_search` and `class_booked`, that the typed text is not in any event, and that the library is not even loaded without a key.
+
 ## Continuous integration (CI)
 `.github/workflows/ci.yml` runs on every push to `main`, on every pull request, and on version tags such as `v1.0.0`:
 1. **test** (4 jobs in parallel: backend, ai-service, frontend, web): `ruff check`, `ruff format --check`, then `pytest` (the web job also installs Chromium for the Playwright UI tests).
@@ -308,7 +324,8 @@ web/
 ├── static/           # index.html, styles.css, app.js, api.js (the only file that calls fetch)
 │   ├── studios.json  # Map pins for the demo studios
 │   ├── img/          # Optional photos (see "Images")
-│   └── vendor/       # Leaflet map library (BSD-2-Clause licence included)
+│   ├── analytics.js  # PostHog events (the only file that talks to PostHog)
+│   └── vendor/       # Leaflet map library (BSD-2-Clause) and PostHog library (Apache-2.0)
 └── tests/            # Server tests and real-browser UI tests (Playwright)
 frontend/             # EX2 Streamlit version
 ├── api.py            # Every HTTP call to the backend

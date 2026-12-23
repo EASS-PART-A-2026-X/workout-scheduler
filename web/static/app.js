@@ -1,4 +1,5 @@
 import * as api from "./api.js";
+import { startAnalytics, track } from "./analytics.js";
 
 document.documentElement.classList.add("js"); // turns on the gentle reveal animations
 
@@ -160,7 +161,7 @@ function showClasses(options, query) {
   $("results").scrollIntoView({ block: "start" });
 }
 
-async function runFind(text) {
+async function runFind(text, from = "search_box") {
   const go = $("ask-go");
   if (!text.trim()) {
     $("ask-note").textContent = "Write what you are looking for first, for example: reformer tomorrow morning in haifa.";
@@ -173,8 +174,10 @@ async function runFind(text) {
     const found = await api.findClasses(text);
     $("ask-note").textContent = "An AI turns your words into search filters. Only real classes are shown.";
     showClasses(found.options, found.query);
+    track("class_search", { method: "ai", from, ...found.query, results: found.options.length });
   } catch (err) {
     $("ask-note").textContent = err.message;
+    track("search_failed", { method: "ai", from, status: err.status });
     if (err.status === 503) {
       $("filters").hidden = false;
       $("toggle-filters").setAttribute("aria-expanded", "true");
@@ -187,15 +190,11 @@ async function runFind(text) {
 
 async function runFilters() {
   const [from, to] = ($("f-time").value || "-").split("-");
+  const filters = { sport: $("f-sport").value, city: $("f-city").value, weekday: $("f-day").value, time_from: from, time_to: to };
   try {
-    const options = await api.searchClasses({
-      sport: $("f-sport").value,
-      city: $("f-city").value,
-      weekday: $("f-day").value,
-      time_from: from,
-      time_to: to,
-    });
+    const options = await api.searchClasses(filters);
     showClasses(options, null);
+    track("class_search", { method: "filters", from: "filters", ...filters, results: options.length });
   } catch (err) {
     $("ask-note").textContent = err.message;
   }
@@ -206,11 +205,13 @@ async function book(button) {
   button.textContent = "Signing you up...";
   try {
     const w = await api.bookClass(button.dataset.book);
+    track("class_booked", { sport: w.sport, studio: button.dataset.studio });
     toast(`You're signed up: ${w.sport} at ${button.dataset.studio}, ${niceDay(w.date)} at ${hhmm(w.start_time)}.`);
     button.textContent = "Signed up ✓";
     button.classList.add("done");
     await loadWorkouts();
   } catch (err) {
+    track("booking_failed", { status: err.status });
     toast(err.message);
     button.disabled = false;
     button.textContent = "Sign me up";
@@ -258,6 +259,7 @@ async function saveEditor(event) {
     return formError(err.message);
   }
   $("editor").close();
+  track(editingId === null ? "workout_created" : "workout_updated", { sport: body.sport, intensity: body.intensity });
   toast(editingId === null ? `Added ${body.sport}.` : `Saved ${body.sport}.`);
   await loadWorkouts();
 }
@@ -278,6 +280,7 @@ async function deleteFromEditor() {
     button.textContent = "Delete";
   }
   $("editor").close();
+  track("workout_deleted");
   toast("Workout deleted.");
   await loadWorkouts();
 }
@@ -291,7 +294,7 @@ $("examples").addEventListener("click", (e) => {
   const chip = e.target.closest(".chip");
   if (!chip) return;
   $("ask-text").value = chip.textContent;
-  runFind(chip.textContent);
+  runFind(chip.textContent, "example");
 });
 $("toggle-filters").addEventListener("click", () => {
   const form = $("filters");
@@ -319,7 +322,7 @@ $("banner-retry").addEventListener("click", loadWorkouts);
 document.querySelectorAll(".kind").forEach((kind) =>
   kind.addEventListener("click", () => {
     $("ask-text").value = kind.dataset.ask;
-    runFind(kind.dataset.ask);
+    runFind(kind.dataset.ask, "class_card");
   }),
 );
 // City cards: a plain search, no AI needed. The map flies to that city too.
@@ -335,6 +338,7 @@ async function showCity(city, studio) {
     if (mine !== latestCity) return;
     if (studio) options = options.filter((o) => o.studio === studio);
     showClasses(options, { city });
+    track("class_search", { method: "city", from: studio ? "map_pin" : "city_card", city, results: options.length });
     if (studio) $("results-title").textContent = `Classes at ${studio}`;
   } catch (err) {
     toast(err.message);
@@ -404,3 +408,5 @@ async function initMap() {
 initMap();
 
 loadWorkouts();
+
+startAnalytics();

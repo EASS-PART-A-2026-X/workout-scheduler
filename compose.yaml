@@ -41,6 +41,8 @@ services:
     build: ./web
     environment:
       BACKEND_URL: http://backend:8000
+      POSTHOG_KEY: ${POSTHOG_KEY:-}        # empty = analytics off
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://eu.i.posthog.com}
     ports:
       - "5173:5173"
     depends_on:

@@ -11,6 +11,7 @@ import pytest
 import uvicorn
 from playwright.sync_api import Page, Route, expect
 
+import server
 from server import app
 
 OPTION = {
@@ -327,3 +328,56 @@ def test_map_shows_every_studio_and_a_pin_opens_its_classes(page: Page, base_url
         "Classes at Lavender Pilates Loft"
     )
     expect(page.locator(".card")).to_have_count(1)  # only that studio's class
+
+
+# A stand-in for the PostHog library: it records events instead of sending them.
+FAKE_POSTHOG = """
+window.sentEvents = [];
+window.posthog = {
+  init(key, options) { window.posthogInit = { key, options }; },
+  capture(event, properties) { window.sentEvents.push({ event, properties }); },
+};
+"""
+
+
+def test_analytics_sends_product_events_but_never_typed_text(
+    page: Page, base_url, monkeypatch
+):
+    monkeypatch.setattr(server, "POSTHOG_KEY", "phc_test")
+    fake_backend(page)
+    page.route(
+        "**/vendor/posthog/array.js",
+        lambda route: route.fulfill(content_type="text/javascript", body=FAKE_POSTHOG),
+    )
+    page.route("**/api/classes/find", reply(200, {"query": QUERY, "options": [OPTION]}))
+    page.route("**/api/classes/2/book", reply(201, {**WORKOUT, "id": 7}))
+    page.goto(base_url)
+    page.wait_for_function("window.posthogInit !== undefined")
+    init = page.evaluate("window.posthogInit")
+    assert init["key"] == "phc_test"
+    assert init["options"]["autocapture"] is False
+    assert init["options"]["disable_session_recording"] is True
+
+    secret = "my private words at 20:00 near my home"
+    page.get_by_label("What class are you looking for?").fill(secret)
+    page.get_by_role("button", name="Find classes").click()
+    page.get_by_role("button", name="Sign me up").click()
+    expect(page.get_by_text("You're signed up")).to_be_visible()
+
+    events = page.evaluate("window.sentEvents")
+    names = [e["event"] for e in events]
+    assert names == ["class_search", "class_booked"]
+    assert events[0]["properties"]["method"] == "ai"
+    assert events[0]["properties"]["sport"] == "Power Pilates"
+    assert events[0]["properties"]["results"] == 1
+    assert secret not in json.dumps(events)
+
+
+def test_no_analytics_without_a_key(page: Page, base_url, monkeypatch):
+    monkeypatch.setattr(server, "POSTHOG_KEY", "")
+    fake_backend(page)
+    loaded = []
+    page.route("**/vendor/posthog/**", lambda route: (loaded.append(1), route.abort()))
+    page.goto(base_url)
+    page.get_by_role("button", name="power pilates in tel aviv at 20:00").wait_for()
+    assert loaded == []

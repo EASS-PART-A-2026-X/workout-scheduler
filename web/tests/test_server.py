@@ -67,3 +67,25 @@ def test_only_api_js_calls_fetch():
     for path in server.STATIC.glob("*.js"):
         if path.name != "api.js":
             assert "fetch(" not in path.read_text(), path.name
+
+
+def test_analytics_is_off_without_a_key(client, monkeypatch):
+    monkeypatch.setattr(server, "POSTHOG_KEY", "")
+    r = client.get("/config.js")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/javascript")
+    assert '"posthogKey": ""' in r.text
+
+
+def test_analytics_key_and_host_reach_the_page(client, monkeypatch):
+    monkeypatch.setattr(server, "POSTHOG_KEY", "phc_demo")
+    monkeypatch.setattr(server, "POSTHOG_HOST", "https://eu.i.posthog.com")
+    r = client.get("/config.js")
+    assert '"posthogKey": "phc_demo"' in r.text
+    assert '"posthogHost": "https://eu.i.posthog.com"' in r.text
+
+
+def test_only_analytics_js_uses_posthog():
+    # Like api.js for fetch: one file owns everything about PostHog.
+    users = [p.name for p in server.STATIC.glob("*.js") if "posthog" in p.read_text()]
+    assert users == ["analytics.js"]

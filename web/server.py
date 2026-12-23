@@ -5,6 +5,7 @@ backend, so the browser talks to one address only. It never touches the
 database or the AI service: only the backend does.
 """
 
+import json
 import os
 from pathlib import Path
 
@@ -19,6 +20,10 @@ TIMEOUT = httpx.Timeout(70.0, connect=3.0)
 STATIC = Path(__file__).parent / "static"
 # Only the backend's own paths may be reached through the proxy.
 ALLOWED = ("workouts", "classes", "health")
+# Product analytics (PostHog). Off when POSTHOG_KEY is empty, e.g. in tests and CI.
+# The project key is public by design: PostHog keys can only send events.
+POSTHOG_KEY = os.getenv("POSTHOG_KEY", "").strip()
+POSTHOG_HOST = os.getenv("POSTHOG_HOST", "https://eu.i.posthog.com").rstrip("/")
 
 app = FastAPI(title="Workout Scheduler web", docs_url=None, redoc_url=None)
 
@@ -27,6 +32,17 @@ app = FastAPI(title="Workout Scheduler web", docs_url=None, redoc_url=None)
 def healthz() -> dict[str, str]:
     """The web server itself is up (it does not check the backend)."""
     return {"status": "ok"}
+
+
+@app.get("/config.js")
+def config_js() -> Response:
+    """Settings the page needs at start-up, as a small script."""
+    settings = {"posthogKey": POSTHOG_KEY, "posthogHost": POSTHOG_HOST}
+    return Response(
+        f"window.APP_CONFIG = {json.dumps(settings)};\n",
+        media_type="text/javascript",
+        headers={"cache-control": "no-store"},
+    )
 
 
 @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "DELETE"])
