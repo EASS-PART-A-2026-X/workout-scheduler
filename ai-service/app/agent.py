@@ -1,5 +1,6 @@
 import datetime as dt
 import os
+import re
 from dataclasses import dataclass
 
 from pydantic_ai import Agent, ModelRetry, RunContext
@@ -51,6 +52,34 @@ def today_is(ctx: RunContext[Deps]) -> str:
         f"(weekday {today.weekday()}); tomorrow is weekday "
         f"{(today.weekday() + 1) % 7}."
     )
+
+
+# Words that make a weekday or a level legitimate (English and Hebrew).
+DAY_WORDS = re.compile(
+    r"\b(today|tonight|tomorrow|mon|tue|wed|thu|fri|sat|sun)"
+    r"|(monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend)"
+    r"|(היום|הערב|מחר|ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)",
+    re.IGNORECASE,
+)
+LEVEL_WORDS = re.compile(
+    r"(beginner|easy|gentle|new to|first time|advanced|hard|intense|all levels)"
+    r"|(מתחיל|קל|מתקדמ|קשה)",
+    re.IGNORECASE,
+)
+
+
+@parse_agent.output_validator
+def keep_only_what_was_asked(ctx: RunContext[Deps], output: ClassQuery) -> ClassQuery:
+    """The AI evaluation showed the model sometimes adds today's weekday or a
+    level nobody asked for. A rule in code is more reliable than instructions:
+    drop those fields when the user's words do not mention them."""
+    text = ctx.prompt if isinstance(ctx.prompt, str) else ""
+    changes = {}
+    if output.weekday is not None and not DAY_WORDS.search(text):
+        changes["weekday"] = None
+    if output.level is not None and not LEVEL_WORDS.search(text):
+        changes["level"] = None
+    return output.model_copy(update=changes) if changes else output
 
 
 @parse_agent.output_validator

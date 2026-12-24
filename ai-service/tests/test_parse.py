@@ -107,3 +107,34 @@ def test_instructions_say_a_time_alone_is_not_today():
     text = messages[0].instructions
     assert "a time alone ('at 20:00') does not mean today" in text
     assert "never guess a level" in text
+
+
+def test_a_weekday_or_level_nobody_asked_for_is_dropped(client):
+    # What the deployed model really answered in the evaluation (baseline).
+    invented = {**POWER_TLV_20, "weekday": 3, "level": "beginner"}
+    with parse_agent.override(model=scripted_model([invented])):
+        r = client.post(
+            "/parse",
+            json={"text": "power pilates in tel aviv at 20:00", "today": TODAY},
+        )
+    assert r.json() == POWER_TLV_20
+
+
+def test_a_weekday_and_level_the_user_asked_for_are_kept(client):
+    asked = {**POWER_TLV_20, "weekday": 4, "level": "beginner"}
+    with parse_agent.override(model=scripted_model([asked])):
+        r = client.post(
+            "/parse",
+            json={"text": "easy power pilates tomorrow at 20:00", "today": TODAY},
+        )
+    assert r.json()["weekday"] == 4
+    assert r.json()["level"] == "beginner"
+
+
+def test_hebrew_day_words_count():
+    from app.agent import DAY_WORDS, LEVEL_WORDS
+
+    assert DAY_WORDS.search("פילאטיס מחר בבוקר")
+    assert LEVEL_WORDS.search("שיעור למתחילים")
+    assert not DAY_WORDS.search("power pilates in tel aviv at 20:00")
+    assert not LEVEL_WORDS.search("power pilates in tel aviv at 20:00")

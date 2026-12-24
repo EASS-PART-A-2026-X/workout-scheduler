@@ -64,9 +64,13 @@ async def ask_agent(text: str, today: dt.date) -> dict:
     return result.output.model_dump(mode="json")
 
 
-async def run(url: str | None, cases: list[dict], today: dt.date) -> list[dict]:
+async def run(
+    url: str | None, cases: list[dict], today: dt.date, pause: float = 0.0
+) -> list[dict]:
     rows = []
-    for case in cases:
+    for i, case in enumerate(cases):
+        if pause and i:
+            await asyncio.sleep(pause)  # stay under free-plan rate limits
         try:
             got = await (
                 ask_service(url, case["text"], today)
@@ -133,10 +137,16 @@ def main() -> None:
     )
     parser.add_argument("--label", help="name for this run, e.g. the model")
     parser.add_argument("--no-save", action="store_true", help="print only")
+    parser.add_argument(
+        "--pause",
+        type=float,
+        default=5.0,
+        help="seconds between requests (free Gemini allows only a few per minute)",
+    )
     args = parser.parse_args()
 
     today, cases = load_cases()
-    rows = asyncio.run(run(args.url, cases, today))
+    rows = asyncio.run(run(args.url, cases, today, args.pause))
     stats = summary(rows)
     label = args.label or os.getenv("AI_MODEL", "test")
     report = to_markdown(rows, stats, label, today)
