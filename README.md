@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/EASS-PART-A-2026-X/workout-scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/EASS-PART-A-2026-X/workout-scheduler/actions/workflows/ci.yml)
 
-**Live:** https://wheres-my-pilates.onrender.com · **Runbook:** [RUNBOOK.md](RUNBOOK.md) · **AI evaluation:** [ai-service/eval](ai-service/eval/README.md)
+**Live:** https://wheres-my-pilates.onrender.com · **Demo video:** [watch (2 min)](https://drive.google.com/file/d/1JX58NUg1Ym97nagceuVRbqPDvppBnELC/view) · **Runbook:** [RUNBOOK.md](RUNBOOK.md) · **AI evaluation:** [ai-service/eval](ai-service/eval/README.md)
 
 A REST API for scheduling workouts (for example, Pilates classes).
 Built with **FastAPI**, **Pydantic** and **SQLModel**. Workouts are stored in a **SQLite** database, so they survive a restart.
