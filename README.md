@@ -197,7 +197,7 @@ docker compose down
 ```
 
 ## AI evaluation
-`ai-service/eval/` holds a small evaluation dataset (12 requests with the correct filters), a script that scores the AI field by field, and the saved results. Baseline with the deployed Gemini model: **10 / 12 fully correct, 93% of fields right**. The mistakes it found led to two fixes (clearer instructions, and a 503 instead of a crash when the model fails). Details and how to run it: [ai-service/eval/README.md](ai-service/eval/README.md).
+`ai-service/eval/` holds a small evaluation dataset (12 requests with the correct filters), a script that scores the AI field by field, and the saved results. Baseline with the deployed Gemini model: **10 / 12 fully correct**. The mistakes it found (an invented weekday and level, a crash) led to fixes: a rule in code that drops fields the user did not ask for, and a clear 503 instead of a crash. Final run: **11 / 12 fully correct**; the twelfth call got a clear 503 from the free model. Details and how to run it: [ai-service/eval/README.md](ai-service/eval/README.md).
 
 ## Deploy (Render, free)
 **Live site:** https://wheres-my-pilates.onrender.com
